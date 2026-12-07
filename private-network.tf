@@ -1,9 +1,13 @@
 # Session 28: room in Spoke 1 for the RAG app, plus private DNS zones in the hub.
+# Session 30: a third subnet, snet-func, for the function's VNet integration.
 #
-# Two new subnets in vnet-spoke1-eus (free, always on):
+# Three subnets in vnet-spoke1-eus (free, always on):
 #   snet-aca  10.1.2.0/27  Container Apps environment (Session 29). A workload profiles
 #                          environment needs at least a /27, delegated to Microsoft.App/environments.
 #   snet-pe   10.1.3.0/24  private endpoints for Cosmos DB, Foundry and Key Vault (Sessions 30-31)
+#   snet-func 10.1.4.0/27  the Flex Consumption function's VNet integration (Session 30). Also
+#                          delegated to Microsoft.App/environments, but Azure doesn't allow one
+#                          subnet to be shared by a Container Apps environment and a Flex app.
 #
 # Five private DNS zones in rg-lab-hub-eus behind enable_private_dns, each linked to the hub
 # and to Spoke 1. A private endpoint writes its private IP into the matching zone, and any
@@ -37,6 +41,21 @@ resource "azurerm_subnet" "spoke1_pe" {
   resource_group_name  = azurerm_resource_group.spoke1.name
   virtual_network_name = azurerm_virtual_network.spoke1.name
   address_prefixes     = ["10.1.3.0/24"]
+}
+
+resource "azurerm_subnet" "spoke1_func" {
+  name                 = "snet-func"
+  resource_group_name  = azurerm_resource_group.spoke1.name
+  virtual_network_name = azurerm_virtual_network.spoke1.name
+  address_prefixes     = ["10.1.4.0/27"] # the smallest size Flex Consumption accepts for one app
+
+  delegation {
+    name = "flex-functions"
+    service_delegation {
+      name    = "Microsoft.App/environments"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
+    }
+  }
 }
 
 locals {

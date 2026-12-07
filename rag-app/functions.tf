@@ -13,6 +13,10 @@
 #
 # Session 26: two new app settings send the function's logs to Application Insights,
 # signed in with the managed identity (AAD) because local auth is off.
+#
+# Session 30: when Cosmos DB's public endpoint closes, the function would lose its change feed.
+# So with private endpoints on, the function joins snet-func in Spoke 1 (VNet integration).
+# Its calls to Cosmos then resolve to the private endpoint, like the container apps' do.
 
 # ---------- Cosmos DB: leases + summaries, sharing 400 RU/s ----------
 
@@ -74,6 +78,23 @@ resource "azurerm_role_assignment" "app_func_storage" {
   principal_type       = "ServicePrincipal"
 }
 
+# ---------- VNet integration (Session 30) ----------
+
+data "azurerm_subnet" "func" {
+  count                = var.enable_private_endpoints ? 1 : 0
+  name                 = "snet-func"
+  virtual_network_name = "vnet-spoke1-eus"
+  resource_group_name  = "rg-lab-spoke1-eus"
+}
+
+locals {
+  # One extra property for the app when the switch is on, nothing when it's off
+  func_vnet = {
+    for k, v in { virtualNetworkSubnetId = try(data.azurerm_subnet.func[0].id, "") } :
+    k => v if var.enable_private_endpoints
+  }
+}
+
 # ---------- The plan and the app ----------
 
 resource "azurerm_service_plan" "func" {
@@ -100,7 +121,7 @@ resource "azapi_resource" "func" {
 
   body = {
     kind = "functionapp,linux"
-    properties = {
+    properties = merge(local.func_vnet, {
       serverFarmId = azurerm_service_plan.func.id
       httpsOnly    = true
       siteConfig = {
@@ -144,7 +165,7 @@ resource "azapi_resource" "func" {
           version = "3.12"
         }
       }
-    }
+    })
   }
 
   tags = { project = "rag-app" }
