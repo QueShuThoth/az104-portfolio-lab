@@ -3,6 +3,7 @@
 #             and traffic splits set with the Azure CLI.
 # Session 25: the API reads its settings from App Configuration (APPCONFIG_ENDPOINT).
 # Session 26: OpenTelemetry traces go to Application Insights (two new env vars).
+# Session 29: the environment moves into the lab's Spoke 1 (snet-aca), behind use_lab_network.
 # The environment and the identity are free on their own. The app sits behind enable_registry,
 # because it needs the image in the registry.
 
@@ -10,6 +11,21 @@ variable "api_image_tag" {
   description = "Image tag the API runs (built with az acr build)"
   type        = string
   default     = "v1"
+}
+
+variable "use_lab_network" {
+  description = "Put the Container Apps environment in the lab's Spoke 1 subnet (lab root must be applied first)"
+  type        = bool
+  default     = false
+}
+
+# Session 29: read the lab's subnet by name. The lab root owns it; rag-app only looks it up,
+# so the two Terraform projects stay separate (separate state, separate destroy).
+data "azurerm_subnet" "aca" {
+  count                = var.use_lab_network ? 1 : 0
+  name                 = "snet-aca"
+  virtual_network_name = "vnet-spoke1-eus"
+  resource_group_name  = "rg-lab-spoke1-eus"
 }
 
 # One identity for every app in this project (API now, worker and function later)
@@ -45,12 +61,17 @@ resource "azurerm_role_assignment" "app_acr_pull" {
 }
 
 # Workload profiles environment with only the free-to-idle Consumption profile.
-# No VNet yet: Session 29 recreates it inside Spoke 1.
+# Session 29: with use_lab_network on, it lives in Spoke 1's snet-aca (a /27 delegated to
+# Microsoft.App/environments). Moving it is a rebuild: Azure can't move an environment into
+# a VNet, so Terraform replaces the environment and both apps on it.
 resource "azurerm_container_app_environment" "rag" {
   name                       = "cae-rag-app-eus"
   location                   = azurerm_resource_group.rag.location
   resource_group_name        = azurerm_resource_group.rag.name
   log_analytics_workspace_id = azurerm_log_analytics_workspace.rag.id
+
+  infrastructure_subnet_id       = var.use_lab_network ? data.azurerm_subnet.aca[0].id : null
+  internal_load_balancer_enabled = false # external: the API keeps its public HTTPS address
 
   workload_profile {
     name                  = "Consumption"
