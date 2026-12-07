@@ -1,4 +1,5 @@
 # Session 15: resource group, Log Analytics, Foundry resource, two model deployments
+# Session 31: Foundry's public network access goes off when private endpoints are on.
 
 # Who is running Terraform (your signed-in az account). Used for the role assignment.
 data "azurerm_client_config" "current" {}
@@ -35,7 +36,12 @@ resource "azurerm_cognitive_account" "foundry" {
   sku_name              = "S0"
   custom_subdomain_name = "ais-rag-eus-${random_string.suffix.result}" # needed for Entra ID sign-in
   local_auth_enabled    = false                                        # no API keys
-  tags                  = { project = "rag-app" }
+
+  # Session 31: only the private endpoint gets in. Model deployments are management calls
+  # through Azure Resource Manager, so Terraform can still change them.
+  public_network_access_enabled = !var.enable_private_endpoints
+
+  tags = { project = "rag-app" }
 }
 
 # Chat model. Global Standard bills per token only; capacity is a rate limit (10 = 10K tokens/min).

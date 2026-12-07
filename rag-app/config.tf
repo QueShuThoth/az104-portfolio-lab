@@ -1,5 +1,8 @@
 # Session 25: App Configuration (Free) for settings + Key Vault (RBAC) for the one secret.
 # Both have no idle charge, so they aren't behind a switch.
+# Session 31: Key Vault's public network access goes off when private endpoints are on.
+# App Configuration stays public: the Free tier allows no private endpoints (Developer allows 1,
+# Standard 10), and it holds no secret, only settings and a pointer to the Key Vault secret.
 #
 # Terraform builds the stores and the permissions. The values themselves (settings and the
 # secret) are set with the Azure CLI in the steps, so the secret never lands in tfstate.
@@ -13,7 +16,12 @@ resource "azurerm_key_vault" "rag" {
   rbac_authorization_enabled = true  # Azure roles, not old-style access policies
   soft_delete_retention_days = 7     # the minimum
   purge_protection_enabled   = false # lab: lets end-of-day destroy purge it cleanly
-  tags                       = { project = "rag-app" }
+
+  # Session 31: only the private endpoint gets in. Your laptop's az keyvault secret commands
+  # are refused from now on; the app reads the secret from inside Spoke 1.
+  public_network_access_enabled = !var.enable_private_endpoints
+
+  tags = { project = "rag-app" }
 }
 
 # You: create and rotate secrets from the CLI
