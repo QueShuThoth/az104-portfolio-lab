@@ -1,0 +1,8 @@
+# Plain settings. The app reads every key here as an environment variable (envFrom).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-config
+data:
+  TITLE: "AI-200 Lab on AKS"
+  LOG_LEVEL: "info"

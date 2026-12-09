@@ -1,0 +1,12 @@
+# Deliberately broken for Part 5: the selector has a typo, so it matches no pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-broken
+spec:
+  type: ClusterIP
+  selector:
+    app: hello
+  ports:
+    - port: 80
+      targetPort: 80

@@ -1,0 +1,12 @@
+# Public IP on the cluster's load balancer, sends port 80 to pods labeled app=hello.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello
+spec:
+  type: LoadBalancer
+  selector:
+    app: hello
+  ports:
+    - port: 80
+      targetPort: 80
